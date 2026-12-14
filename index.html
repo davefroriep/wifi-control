@@ -617,7 +617,10 @@
         <span id="apiHostTag" style="font-family: var(--mono);"></span>
       </div>
       <div id="offlineHelp" class="offline-help">
-        Could not reach the OptiPlex API. Verify <strong>Tailscale</strong> is connected on your phone and the OptiPlex is awake on Ethernet (<code>192.168.1.152</code>).
+        Could not reach the OptiPlex API. Verify <strong>Tailscale</strong> is connected on your phone and the OptiPlex is awake on Ethernet (<code>192.168.1.152</code>). If Chrome blocked Local Network Access from GitHub Pages, allow the prompt or open the direct Tailscale PWA:
+        <div style="margin-top: 8px;">
+          <a id="directTailscaleLink" href="https://optiplex.tail985e99.ts.net/wifi/" style="display:inline-block; padding:7px 11px; border-radius:9px; border:1px solid rgba(34,211,238,0.45); background:rgba(34,211,238,0.14); color:#22d3ee; font-weight:700; text-decoration:none;">Open Direct Tailscale PWA ↗</a>
+        </div>
       </div>
     </section>
 
@@ -699,7 +702,7 @@
     </details>
 
     <footer class="rev-footer">
-      Rev v1.0 — 2026-12-14 07:25
+      Rev v1.1 — 2026-12-14 07:30
     </footer>
   </main>
 
@@ -728,6 +731,7 @@
         lastChecked: $("lastChecked"),
         apiHostTag: $("apiHostTag"),
         offlineHelp: $("offlineHelp"),
+        directTailscaleLink: $("directTailscaleLink"),
         masterOffBtn: $("masterOffBtn"),
         masterOffTitle: $("masterOffTitle"),
         masterOffSub: $("masterOffSub"),
@@ -1125,6 +1129,9 @@
           els.apiHostTag.textContent = new URL(state.apiBase).host;
         } catch {
           els.apiHostTag.textContent = state.apiBase;
+        }
+        if (els.directTailscaleLink) {
+          els.directTailscaleLink.style.display = isLocalOrTailscaleOrigin() ? "none" : "inline-block";
         }
       }
 

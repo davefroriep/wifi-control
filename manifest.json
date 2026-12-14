@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Home Wi-Fi Control",
   "short_name": "Wi-Fi Ctrl",
   "description": "Cell -> Tailscale -> OptiPlex Wi-Fi kill switch for Verizon CR1000B & TP-Link Archer AX10",
