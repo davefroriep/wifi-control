@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Home Wi-Fi Control</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1a2333;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hi: rgba(34, 211, 238, 0.42);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --radius: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(34, 211, 238, 0.09), transparent 60%),
+        radial-gradient(800px 460px at 90% 0%, rgba(52, 211, 153, 0.07), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 15, 23, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    }
+
+    .topbar-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.04rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .conn-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .conn-pill.live {
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.36);
+      background: rgba(52, 211, 153, 0.12);
+    }
+
+    .conn-pill.checking {
+      color: var(--cyan);
+      border-color: rgba(34, 211, 238, 0.36);
+      background: rgba(34, 211, 238, 0.12);
+    }
+
+    .conn-pill.offline {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.36);
+      background: rgba(251, 113, 133, 0.12);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .icon-btn:hover { border-color: var(--border-hi); background: var(--surface-2); }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .icon-btn.spin { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .wrap {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid;
+    }
+    .banner.show { display: flex; }
+    .banner.dryrun {
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.42);
+      color: var(--amber);
+    }
+    .banner.inflight {
+      background: rgba(34, 211, 238, 0.12);
+      border-color: rgba(34, 211, 238, 0.4);
+      color: var(--cyan);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: linear-gradient(160deg, rgba(26, 35, 51, 0.92), rgba(19, 26, 38, 0.98));
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hero-kicker {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+    }
+
+    .hero-state {
+      margin-top: 4px;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .hero-state.on { color: var(--emerald); }
+    .hero-state.off { color: var(--rose); }
+    .hero-state.partial { color: var(--amber); }
+    .hero-state.offline { color: var(--rose); }
+
+    .hero-route {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      word-break: break-word;
+    }
+
+    .hero-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.74rem;
+      color: var(--dim);
+    }
+
+    .offline-help {
+      display: none;
+      margin-top: 4px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(251, 113, 133, 0.1);
+      border: 1px solid rgba(251, 113, 133, 0.3);
+      font-size: 0.79rem;
+      line-height: 1.45;
+      color: #fecdd3;
+    }
+    .offline-help.show { display: block; }
+
+    .macro-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .macro-btn {
+      border: 1px solid;
+      border-radius: 14px;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      text-align: center;
+      font-weight: 700;
+      min-height: 82px;
+      transition: transform 0.1s, filter 0.15s, background 0.15s, border-color 0.15s;
+    }
+    .macro-btn:active:not(:disabled) { transform: scale(0.98); }
+    .macro-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .macro-btn.off {
+      background: rgba(251, 113, 133, 0.14);
+      border-color: rgba(251, 113, 133, 0.42);
+      color: #ffe4e6;
+    }
+    .macro-btn.off.armed {
+      background: rgba(225, 29, 72, 0.92);
+      border-color: #fda4af;
+      color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.28);
+    }
+
+    .macro-btn.on {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.42);
+      color: #d1fae5;
+    }
+
+    .macro-title { font-size: 1rem; }
+    .macro-sub { font-size: 0.72rem; font-weight: 500; opacity: 0.85; }
+
+    .guard-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .pill-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .pill-toggle.active {
+      border-color: rgba(34, 211, 238, 0.48);
+      background: rgba(34, 211, 238, 0.14);
+      color: var(--cyan);
+    }
+    .pill-toggle.amber.active {
+      border-color: rgba(251, 191, 36, 0.5);
+      background: rgba(251, 191, 36, 0.14);
+      color: var(--amber);
+    }
+
+    .router-card {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .router-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .router-name {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .router-ip {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+
+    .status-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid;
+      white-space: nowrap;
+    }
+    .status-badge.on {
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.36);
+      background: rgba(52, 211, 153, 0.12);
+    }
+    .status-badge.off {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.36);
+      background: rgba(251, 113, 133, 0.12);
+    }
+    .status-badge.partial {
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.36);
+      background: rgba(251, 191, 36, 0.12);
+    }
+    .status-badge.err {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.36);
+      background: rgba(251, 113, 133, 0.12);
+    }
+    .status-badge.unknown {
+      color: var(--muted);
+      border-color: var(--border);
+      background: rgba(148, 163, 184, 0.08);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .chip.on {
+      color: #a7f3d0;
+      border-color: rgba(52, 211, 153, 0.3);
+      background: rgba(52, 211, 153, 0.09);
+    }
+    .chip.off {
+      color: var(--dim);
+    }
+
+    .ssid-line {
+      font-size: 0.77rem;
+      color: var(--muted);
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .ssid-line code {
+      font-family: var(--mono);
+      color: var(--text);
+      font-size: 0.75rem;
+    }
+
+    .mini-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .mini-btn {
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.8rem;
+      font-weight: 700;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mini-btn.off {
+      color: #fecdd3;
+      border-color: rgba(251, 113, 133, 0.32);
+    }
+    .mini-btn.off.armed {
+      background: rgba(225, 29, 72, 0.9);
+      border-color: #fda4af;
+      color: #ffffff;
+    }
+    .mini-btn.on {
+      color: #a7f3d0;
+      border-color: rgba(52, 211, 153, 0.32);
+    }
+
+    details.drawer {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 15px;
+    }
+
+    details.drawer summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    details.drawer summary::-webkit-details-marker { display: none; }
+    details.drawer[open] summary { margin-bottom: 12px; }
+
+    .drawer-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .text-input {
+      flex: 1 1 200px;
+      min-width: 0;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+    .text-input:focus {
+      outline: none;
+      border-color: var(--cyan);
+    }
+
+    .small-btn {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .small-btn.primary {
+      border-color: rgba(34, 211, 238, 0.45);
+      background: rgba(34, 211, 238, 0.14);
+      color: var(--cyan);
+    }
+
+    .note {
+      font-size: 0.75rem;
+      line-height: 1.45;
+      color: var(--dim);
+    }
+
+    .rev-footer {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--dim);
+      font-family: var(--mono);
+      padding: 8px 4px 4px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 16px);
+      max-width: calc(100vw - 28px);
+      width: max-content;
+      background: #1e293b;
+      border: 1px solid var(--border-hi);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+      z-index: 60;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    .toast.err { border-color: rgba(251, 113, 133, 0.65); background: #2c1520; }
+    .toast.warn { border-color: rgba(251, 191, 36, 0.65); background: #292010; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="./icon-192.png" alt="Wi-Fi Control icon" />
+        <div class="brand-title">Home Wi-Fi Control</div>
+      </div>
+      <div class="top-actions">
+        <div id="connPill" class="conn-pill checking">
+          <span class="dot"></span>
+          <span id="connLabel">Checking…</span>
+        </div>
+        <button id="refreshBtn" class="icon-btn" type="button" aria-label="Refresh Wi-Fi status" title="Refresh status">↻</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="dryRunBanner" class="banner dryrun" role="status">
+      <span>TEST MODE (DRY RUN) — no router changes will be sent</span>
+      <button id="exitDryRunBtn" class="small-btn" type="button">Exit</button>
+    </div>
+
+    <div id="inflightBanner" class="banner inflight" role="status">
+      <span id="inflightText">Talking to OptiPlex…</span>
+      <span id="inflightTimer" style="font-family: var(--mono);">0.0s</span>
+    </div>
+
+    <section class="card hero">
+      <div class="hero-top">
+        <div>
+          <div class="hero-kicker">Combined Wi-Fi Status</div>
+          <div id="heroState" class="hero-state">Checking…</div>
+        </div>
+      </div>
+      <div id="heroRoute" class="hero-route">Cell → Tailscale → OptiPlex (192.168.1.152)</div>
+      <div class="hero-meta">
+        <span id="lastChecked">Last checked: —</span>
+        <span id="apiHostTag" style="font-family: var(--mono);"></span>
+      </div>
+      <div id="offlineHelp" class="offline-help">
+        Could not reach the OptiPlex API. Verify <strong>Tailscale</strong> is connected on your phone and the OptiPlex is awake on Ethernet (<code>192.168.1.152</code>).
+      </div>
+    </section>
+
+    <section class="card" aria-label="Master Dual-Router Controls">
+      <div class="macro-grid">
+        <button id="masterOffBtn" class="macro-btn off" type="button" data-action="off" data-router="both">
+          <span class="macro-title" id="masterOffTitle">Wi-Fi OFF (Both)</span>
+          <span class="macro-sub" id="masterOffSub">Verizon + Archer</span>
+        </button>
+        <button id="masterOnBtn" class="macro-btn on" type="button" data-action="on" data-router="both">
+          <span class="macro-title">Wi-Fi ON (Both)</span>
+          <span class="macro-sub">Restore both routers</span>
+        </button>
+      </div>
+      <div class="guard-row">
+        <span>2-Tap OFF Guard (prevents pocket taps)</span>
+        <button id="guardToggleBtn" class="pill-toggle active" type="button" aria-pressed="true">ON</button>
+      </div>
+    </section>
+
+    <section id="verizonCard" class="card router-card" aria-label="Verizon CR1000B">
+      <div class="router-head">
+        <div>
+          <div class="router-name">Verizon CR1000B</div>
+          <div class="router-ip">192.168.1.1 · Main Router</div>
+        </div>
+        <span id="vzBadge" class="status-badge unknown">—</span>
+      </div>
+      <div id="vzChips" class="chips"></div>
+      <div id="vzSsid" class="ssid-line">Waiting for status…</div>
+      <div class="mini-actions">
+        <button id="vzOffBtn" class="mini-btn off" type="button" data-action="off" data-router="verizon">Verizon OFF</button>
+        <button id="vzOnBtn" class="mini-btn on" type="button" data-action="on" data-router="verizon">Verizon ON</button>
+      </div>
+    </section>
+
+    <section id="archerCard" class="card router-card" aria-label="TP-Link Archer AX10">
+      <div class="router-head">
+        <div>
+          <div class="router-name">TP-Link Archer AX10</div>
+          <div class="router-ip">192.168.1.245 · Wired AP</div>
+        </div>
+        <span id="axBadge" class="status-badge unknown">—</span>
+      </div>
+      <div id="axChips" class="chips"></div>
+      <div id="axSsid" class="ssid-line">Waiting for status…</div>
+      <div class="mini-actions">
+        <button id="axOffBtn" class="mini-btn off" type="button" data-action="off" data-router="archer">Archer OFF</button>
+        <button id="axOnBtn" class="mini-btn on" type="button" data-action="on" data-router="archer">Archer ON</button>
+      </div>
+    </section>
+
+    <details id="settingsDrawer" class="drawer">
+      <summary>
+        <span>Connection &amp; Test Mode</span>
+        <span style="font-size: 0.76rem; color: var(--muted);">Dry Run · Endpoint</span>
+      </summary>
+      <div class="drawer-body">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+          <div>
+            <div style="font-size: 0.84rem; font-weight: 600;">Safe Test Mode (Dry Run)</div>
+            <div class="note">Sends <code>dryRun: true</code> so OptiPlex verifies logins without turning Wi-Fi off.</div>
+          </div>
+          <button id="dryRunToggleBtn" class="pill-toggle amber" type="button" aria-pressed="false">OFF</button>
+        </div>
+
+        <div>
+          <label class="field-label" for="apiUrlInput">OptiPlex API Base URL (Tailscale HTTPS or LAN)</label>
+          <div class="url-row">
+            <input id="apiUrlInput" class="text-input" type="url" spellcheck="false" autocomplete="off" />
+            <button id="saveApiBtn" class="small-btn primary" type="button">Save</button>
+            <button id="resetApiBtn" class="small-btn" type="button">Reset Default</button>
+          </div>
+          <div class="note" style="margin-top: 6px;">
+            Default over cell/VPN: <code>https://optiplex.tail985e99.ts.net</code>. If you open <code>https://optiplex.tail985e99.ts.net/wifi/</code> directly, it automatically uses same-origin.
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <footer class="rev-footer">
+      Rev v1.0 — 2026-12-14 07:25
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const DEFAULT_TAILSCALE_API = "https://optiplex.tail985e99.ts.net";
+      const STORAGE_API_KEY = "wifi_ctrl_api_base_v1";
+      const STORAGE_GUARD_KEY = "wifi_ctrl_confirm_off_v1";
+      const ARM_TIMEOUT_MS = 4000;
+
+      const $ = (id) => document.getElementById(id);
+
+      const els = {
+        connPill: $("connPill"),
+        connLabel: $("connLabel"),
+        refreshBtn: $("refreshBtn"),
+        dryRunBanner: $("dryRunBanner"),
+        exitDryRunBtn: $("exitDryRunBtn"),
+        inflightBanner: $("inflightBanner"),
+        inflightText: $("inflightText"),
+        inflightTimer: $("inflightTimer"),
+        heroState: $("heroState"),
+        heroRoute: $("heroRoute"),
+        lastChecked: $("lastChecked"),
+        apiHostTag: $("apiHostTag"),
+        offlineHelp: $("offlineHelp"),
+        masterOffBtn: $("masterOffBtn"),
+        masterOffTitle: $("masterOffTitle"),
+        masterOffSub: $("masterOffSub"),
+        masterOnBtn: $("masterOnBtn"),
+        guardToggleBtn: $("guardToggleBtn"),
+        vzBadge: $("vzBadge"),
+        vzChips: $("vzChips"),
+        vzSsid: $("vzSsid"),
+        vzOffBtn: $("vzOffBtn"),
+        vzOnBtn: $("vzOnBtn"),
+        axBadge: $("axBadge"),
+        axChips: $("axChips"),
+        axSsid: $("axSsid"),
+        axOffBtn: $("axOffBtn"),
+        axOnBtn: $("axOnBtn"),
+        dryRunToggleBtn: $("dryRunToggleBtn"),
+        apiUrlInput: $("apiUrlInput"),
+        saveApiBtn: $("saveApiBtn"),
+        resetApiBtn: $("resetApiBtn"),
+        toast: $("toast"),
+      };
+
+      function isLocalOrTailscaleOrigin() {
+        const host = window.location.hostname;
+        return (
+          host.endsWith(".ts.net") ||
+          host === "lan.local" ||
+          host === "192.168.1.152" ||
+          host === "localhost" ||
+          host === "127.0.0.1"
+        );
+      }
+
+      function getDefaultApiBase() {
+        return isLocalOrTailscaleOrigin() ? window.location.origin : DEFAULT_TAILSCALE_API;
+      }
+
+      function normalizeApiBase(raw) {
+        const cleaned = String(raw || "").trim().replace(/\/+$/, "");
+        return cleaned || getDefaultApiBase();
+      }
+
+      function loadApiBase() {
+        if (isLocalOrTailscaleOrigin()) {
+          return window.location.origin;
+        }
+        try {
+          return normalizeApiBase(localStorage.getItem(STORAGE_API_KEY) || DEFAULT_TAILSCALE_API);
+        } catch {
+          return DEFAULT_TAILSCALE_API;
+        }
+      }
+
+      function loadGuardEnabled() {
+        try {
+          const val = localStorage.getItem(STORAGE_GUARD_KEY);
+          return val === null ? true : val === "1";
+        } catch {
+          return true;
+        }
+      }
+
+      const state = {
+        apiBase: loadApiBase(),
+        guardEnabled: loadGuardEnabled(),
+        dryRun: false,
+        busy: false,
+        armedKey: null,
+        armedUntil: 0,
+        armInterval: null,
+        inflightInterval: null,
+        toastTimer: null,
+        lastResults: [],
+      };
+
+      function showToast(msg, kind = "info") {
+        els.toast.textContent = msg;
+        els.toast.className = "toast show" + (kind === "err" ? " err" : kind === "warn" ? " warn" : "");
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          els.toast.classList.remove("show");
+        }, 4200);
+      }
+
+      function setConnState(mode, label) {
+        els.connPill.className = `conn-pill ${mode}`;
+        els.connLabel.textContent = label;
+      }
+
+      function updateControlDisabledState() {
+        const allBtns = [
+          els.refreshBtn,
+          els.masterOffBtn,
+          els.masterOnBtn,
+          els.vzOffBtn,
+          els.vzOnBtn,
+          els.axOffBtn,
+          els.axOnBtn,
+        ];
+        for (const btn of allBtns) {
+          btn.disabled = state.busy;
+        }
+        els.refreshBtn.classList.toggle("spin", state.busy);
+      }
+
+      function startInflight(label) {
+        state.busy = true;
+        updateControlDisabledState();
+        els.inflightText.textContent = label;
+        els.inflightTimer.textContent = "0.0s";
+        els.inflightBanner.classList.add("show");
+        const started = performance.now();
+        clearInterval(state.inflightInterval);
+        state.inflightInterval = setInterval(() => {
+          const sec = (performance.now() - started) / 1000;
+          els.inflightTimer.textContent = `${sec.toFixed(1)}s`;
+        }, 100);
+      }
+
+      function stopInflight() {
+        state.busy = false;
+        clearInterval(state.inflightInterval);
+        state.inflightInterval = null;
+        els.inflightBanner.classList.remove("show");
+        updateControlDisabledState();
+      }
+
+      function disarmOffGuard() {
+        state.armedKey = null;
+        state.armedUntil = 0;
+        clearInterval(state.armInterval);
+        state.armInterval = null;
+        els.masterOffBtn.classList.remove("armed");
+        els.masterOffTitle.textContent = "Wi-Fi OFF (Both)";
+        els.masterOffSub.textContent = "Verizon + Archer";
+        els.vzOffBtn.classList.remove("armed");
+        els.vzOffBtn.textContent = "Verizon OFF";
+        els.axOffBtn.classList.remove("armed");
+        els.axOffBtn.textContent = "Archer OFF";
+      }
+
+      function armOffGuard(key) {
+        disarmOffGuard();
+        state.armedKey = key;
+        state.armedUntil = Date.now() + ARM_TIMEOUT_MS;
+        const renderTick = () => {
+          const remMs = state.armedUntil - Date.now();
+          if (remMs <= 0) {
+            disarmOffGuard();
+            return;
+          }
+          const secs = Math.ceil(remMs / 1000);
+          if (key === "both") {
+            els.masterOffBtn.classList.add("armed");
+            els.masterOffTitle.textContent = `Tap Again to Confirm OFF`;
+            els.masterOffSub.textContent = `Cancels in ${secs}s`;
+          } else if (key === "verizon") {
+            els.vzOffBtn.classList.add("armed");
+            els.vzOffBtn.textContent = `Confirm OFF (${secs}s)`;
+          } else if (key === "archer") {
+            els.axOffBtn.classList.add("armed");
+            els.axOffBtn.textContent = `Confirm OFF (${secs}s)`;
+          }
+        };
+        renderTick();
+        state.armInterval = setInterval(renderTick, 200);
+      }
+
+      function renderGuardToggle() {
+        els.guardToggleBtn.classList.toggle("active", state.guardEnabled);
+        els.guardToggleBtn.textContent = state.guardEnabled ? "ON" : "OFF";
+        els.guardToggleBtn.setAttribute("aria-pressed", String(state.guardEnabled));
+      }
+
+      function renderDryRunToggle() {
+        els.dryRunToggleBtn.classList.toggle("active", state.dryRun);
+        els.dryRunToggleBtn.textContent = state.dryRun ? "ON" : "OFF";
+        els.dryRunToggleBtn.setAttribute("aria-pressed", String(state.dryRun));
+        els.dryRunBanner.classList.toggle("show", state.dryRun);
+      }
+
+      function makeChip(label, isOn) {
+        const span = document.createElement("span");
+        span.className = `chip ${isOn ? "on" : "off"}`;
+        span.textContent = `${label}: ${isOn ? "ON" : "OFF"}`;
+        return span;
+      }
+
+      function renderVerizon(res) {
+        if (!res) {
+          els.vzBadge.className = "status-badge unknown";
+          els.vzBadge.textContent = "—";
+          els.vzChips.replaceChildren();
+          els.vzSsid.textContent = "Unavailable";
+          return null;
+        }
+        if (!res.ok) {
+          els.vzBadge.className = "status-badge err";
+          els.vzBadge.textContent = "ERROR";
+          els.vzChips.replaceChildren();
+          els.vzSsid.textContent = res.error || "Router query failed";
+          return null;
+        }
+        const st = res.after || res.before || {};
+        const r = st.radios || {};
+        const s = st.ssids || {};
+        const anyOn = Boolean(r["24g"] || r["5g"] || r["6g"]);
+        const allOn = Boolean(r["24g"] && r["5g"] && r["6g"]);
+        els.vzBadge.className = `status-badge ${allOn ? "on" : anyOn ? "partial" : "off"}`;
+        els.vzBadge.textContent = allOn ? "ON" : anyOn ? "PARTIAL" : "OFF";
+        els.vzChips.replaceChildren(
+          makeChip("2.4 GHz", Boolean(r["24g"])),
+          makeChip("5 GHz", Boolean(r["5g"])),
+          makeChip("6 GHz", Boolean(r["6g"]))
+        );
+        els.vzSsid.innerHTML =
+          `Primary: <code>${escapeHtml(s.primary_ssid || "Verizon_R96XTC_5G")}</code> · ` +
+          `IoT: <code>${escapeHtml(s.iot_ssid || "Verizon_R96XTC")}</code> (${s.iot_enable ? "ON" : "OFF"})`;
+        return anyOn ? (allOn ? "on" : "partial") : "off";
+      }
+
+      function renderArcher(res) {
+        if (!res) {
+          els.axBadge.className = "status-badge unknown";
+          els.axBadge.textContent = "—";
+          els.axChips.replaceChildren();
+          els.axSsid.textContent = "Unavailable";
+          return null;
+        }
+        if (!res.ok) {
+          els.axBadge.className = "status-badge err";
+          els.axBadge.textContent = "ERROR";
+          els.axChips.replaceChildren();
+          els.axSsid.textContent = res.error || "Router query failed";
+          return null;
+        }
+        const st = res.after || res.before || {};
+        const m = st.main || {};
+        const i = st.iot || {};
+        const m2 = m["2g"] === "on";
+        const m5 = m["5g"] === "on";
+        const i2 = i["2g"] === "on";
+        const sc = m["smart_connect"] === "on";
+        const anyOn = m2 || m5 || i2 || i["5g"] === "on";
+        const allOn = m2 && m5;
+        els.axBadge.className = `status-badge ${allOn ? "on" : anyOn ? "partial" : "off"}`;
+        els.axBadge.textContent = allOn ? "ON" : anyOn ? "PARTIAL" : "OFF";
+        els.axChips.replaceChildren(
+          makeChip("2.4 GHz", m2),
+          makeChip("5 GHz", m5),
+          makeChip("IoT 2.4G", i2),
+          makeChip("Smart Connect", sc)
+        );
+        els.axSsid.innerHTML =
+          `Primary: <code>${escapeHtml(m.ssid_2g || "Archer")}</code> · ` +
+          `IoT: <code>${escapeHtml(i["2g_ssid"] || "ArcherIoT")}</code>`;
+        return anyOn ? (allOn ? "on" : "partial") : "off";
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      }
+
+      function renderResults(results, timestampStr) {
+        state.lastResults = results || [];
+        const byRouter = new Map((results || []).map((r) => [r.router, r]));
+        const vzSummary = renderVerizon(byRouter.get("verizon"));
+        const axSummary = renderArcher(byRouter.get("archer"));
+
+        if (vzSummary === "on" && axSummary === "on") {
+          els.heroState.textContent = "ALL WI-FI ON";
+          els.heroState.className = "hero-state on";
+        } else if (vzSummary === "off" && axSummary === "off") {
+          els.heroState.textContent = "ALL WI-FI OFF";
+          els.heroState.className = "hero-state off";
+        } else if (vzSummary || axSummary) {
+          els.heroState.textContent = "PARTIAL WI-FI";
+          els.heroState.className = "hero-state partial";
+        } else {
+          els.heroState.textContent = "ROUTER CHECK ERROR";
+          els.heroState.className = "hero-state offline";
+        }
+
+        const dt = timestampStr ? new Date(timestampStr) : new Date();
+        els.lastChecked.textContent = `Last checked: ${dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+      }
+
+      function mergeSingleResult(singleResult) {
+        const merged = new Map((state.lastResults || []).map((r) => [r.router, r]));
+        merged.set(singleResult.router, singleResult);
+        return Array.from(merged.values());
+      }
+
+      async function fetchStatus() {
+        disarmOffGuard();
+        setConnState("checking", "Checking…");
+        els.offlineHelp.classList.remove("show");
+        startInflight("Reading live router status…");
+
+        try {
+          const res = await fetch(`${state.apiBase}/api/wifi/status`, {
+            method: "GET",
+            cache: "no-store",
+          });
+          const data = await res.json();
+          if (Array.isArray(data.results)) {
+            renderResults(data.results, data.checkedAt);
+          }
+          if (res.ok && data.ok) {
+            setConnState("live", "Tailscale Live");
+          } else {
+            setConnState("offline", "Partial / Error");
+            showToast(data.error || "One or more routers returned an error", "err");
+          }
+        } catch {
+          setConnState("offline", "Tailscale Offline");
+          els.heroState.textContent = "OPTIPLEX UNREACHABLE";
+          els.heroState.className = "hero-state offline";
+          els.offlineHelp.classList.add("show");
+          showToast("Cannot reach OptiPlex — check Tailscale on phone", "err");
+        } finally {
+          stopInflight();
+        }
+      }
+
+      async function triggerAction(action, router) {
+        if (state.busy) return;
+
+        if (action === "off" && state.guardEnabled) {
+          if (state.armedKey !== router || Date.now() > state.armedUntil) {
+            armOffGuard(router);
+            return;
+          }
+        }
+        disarmOffGuard();
+
+        const targetLabel = router === "both" ? "both routers" : router === "verizon" ? "Verizon CR1000B" : "Archer AX10";
+        const label = state.dryRun
+          ? `Dry-run ${action.toUpperCase()} on ${targetLabel}…`
+          : `Turning Wi-Fi ${action.toUpperCase()} on ${targetLabel}…`;
+        startInflight(label);
+
+        try {
+          const res = await fetch(`${state.apiBase}/api/wifi/action`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, router, dryRun: state.dryRun }),
+          });
+          const data = await res.json();
+          if (res.status === 409) {
+            showToast(data.error || "Operation already in progress", "warn");
+            return;
+          }
+
+          if (Array.isArray(data.results)) {
+            const nextResults =
+              router === "both"
+                ? data.results
+                : data.results.reduce((_, r) => mergeSingleResult(r), state.lastResults);
+            renderResults(nextResults, data.updatedAt);
+          }
+
+          if (res.ok && data.ok) {
+            setConnState("live", "Tailscale Live");
+            els.offlineHelp.classList.remove("show");
+            if (state.dryRun) {
+              const planCount = (data.results || []).reduce(
+                (acc, r) => acc + ((r.planned_requests || []).length),
+                0
+              );
+              showToast(`Dry Run OK (${planCount} planned write${planCount === 1 ? "" : "s"}, zero changes sent)`, "warn");
+            } else {
+              showToast(`Wi-Fi ${action.toUpperCase()} complete on ${targetLabel}`);
+            }
+          } else {
+            setConnState("offline", "Router Error");
+            showToast(data.error || "Router action failed", "err");
+          }
+        } catch {
+          setConnState("offline", "Tailscale Offline");
+          els.offlineHelp.classList.add("show");
+          showToast("Cannot reach OptiPlex — check Tailscale on phone", "err");
+        } finally {
+          stopInflight();
+        }
+      }
+
+      function syncApiInput() {
+        els.apiUrlInput.value = state.apiBase;
+        try {
+          els.apiHostTag.textContent = new URL(state.apiBase).host;
+        } catch {
+          els.apiHostTag.textContent = state.apiBase;
+        }
+      }
+
+      els.refreshBtn.addEventListener("click", () => {
+        if (!state.busy) fetchStatus();
+      });
+
+      for (const btn of [els.masterOffBtn, els.masterOnBtn, els.vzOffBtn, els.vzOnBtn, els.axOffBtn, els.axOnBtn]) {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          triggerAction(btn.dataset.action, btn.dataset.router);
+        });
+      }
+
+      document.addEventListener("click", (ev) => {
+        if (!state.armedKey) return;
+        const clickedActionBtn = ev.target.closest("[data-action='off']");
+        if (!clickedActionBtn) {
+          disarmOffGuard();
+        }
+      });
+
+      els.guardToggleBtn.addEventListener("click", () => {
+        state.guardEnabled = !state.guardEnabled;
+        try {
+          localStorage.setItem(STORAGE_GUARD_KEY, state.guardEnabled ? "1" : "0");
+        } catch {}
+        disarmOffGuard();
+        renderGuardToggle();
+      });
+
+      els.dryRunToggleBtn.addEventListener("click", () => {
+        state.dryRun = !state.dryRun;
+        disarmOffGuard();
+        renderDryRunToggle();
+      });
+
+      els.exitDryRunBtn.addEventListener("click", () => {
+        state.dryRun = false;
+        renderDryRunToggle();
+      });
+
+      els.saveApiBtn.addEventListener("click", () => {
+        const next = normalizeApiBase(els.apiUrlInput.value);
+        state.apiBase = next;
+        try {
+          localStorage.setItem(STORAGE_API_KEY, next);
+        } catch {}
+        syncApiInput();
+        showToast("Saved OptiPlex endpoint");
+        fetchStatus();
+      });
+
+      els.resetApiBtn.addEventListener("click", () => {
+        const def = getDefaultApiBase();
+        state.apiBase = def;
+        try {
+          localStorage.removeItem(STORAGE_API_KEY);
+        } catch {}
+        syncApiInput();
+        showToast("Reset endpoint to default");
+        fetchStatus();
+      });
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+
+      renderGuardToggle();
+      renderDryRunToggle();
+      syncApiInput();
+      fetchStatus();
+    })();
+  </script>
+</body>
+</html>
