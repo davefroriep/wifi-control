@@ -580,8 +580,9 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
+        <a id="backToHubLink" class="icon-btn" href="/" style="width:auto; padding:0 9px; font-size:0.76rem; font-weight:700; text-decoration:none; white-space:nowrap;" title="Back to Home LAN Hub">← Hub</a>
         <img src="./icon-192.png" alt="Wi-Fi Control icon" />
-        <div class="brand-title">Home Wi-Fi Control</div>
+        <div class="brand-title">Wi-Fi Control</div>
       </div>
       <div class="top-actions">
         <div id="connPill" class="conn-pill checking">
@@ -702,7 +703,7 @@
     </details>
 
     <footer class="rev-footer">
-      Rev v1.1 — 2026-12-14 07:30
+      Rev v1.2 — 2026-12-14 07:48
     </footer>
   </main>
 
@@ -1160,7 +1161,12 @@
           localStorage.setItem(STORAGE_GUARD_KEY, state.guardEnabled ? "1" : "0");
         } catch {}
         disarmOffGuard();
-        renderGuardToggle();
+        const backLink = document.getElementById("backToHubLink");
+      if (backLink) {
+        backLink.href = isLocalOrTailscaleOrigin() ? "/" : "https://davefroriep.github.io/lan-hub/";
+      }
+
+      renderGuardToggle();
       });
 
       els.dryRunToggleBtn.addEventListener("click", () => {
@@ -1200,6 +1206,11 @@
         window.addEventListener("load", () => {
           navigator.serviceWorker.register("./sw.js").catch(() => {});
         });
+      }
+
+      const backLink = document.getElementById("backToHubLink");
+      if (backLink) {
+        backLink.href = isLocalOrTailscaleOrigin() ? "/" : "https://davefroriep.github.io/lan-hub/";
       }
 
       renderGuardToggle();

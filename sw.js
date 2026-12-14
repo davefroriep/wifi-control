@@ -1,4 +1,4 @@
-const CACHE_NAME = "wifi-control-v2";
+const CACHE_NAME = "wifi-control-v3";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
